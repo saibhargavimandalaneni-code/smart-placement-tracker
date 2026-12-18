@@ -1,45 +1,61 @@
-require("dotenv").config();
-
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const placementRoutes = require("./routes/placementRoutes");
+const dotenv = require("dotenv");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+
+dotenv.config();
 
 const app = express();
+
+app.set("trust proxy", 1);
+
+app.use(helmet());
+
+app.use(cors({
+  origin: [
+    "http://localhost:5173",
+    "https://smart-placement-tracker-1-sxba.onrender.com"
+  ]
+}));
+
+app.use(express.json({ limit: "100kb" }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: {
+    message: "Too many attempts. Try again later."
+  }
+});
+
+app.use("/api/auth", authLimiter,
+  require("./routes/authRoutes"));
+
+app.use("/api/placements",
+  require("./routes/placementRoutes"));
+
+app.get("/", (req, res) => {
+  res.send("Smart Placement Tracker API is running");
+});
+
 const PORT = process.env.PORT || 5000;
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+  console.error("Missing environment variables");
+  process.exit(1);
+}
 
-// Home route
-app.get("/", (req, res) => {
-    res.send("Smart Placement Tracker API is running");
-});
-
-// Health check
-app.get("/api/health", (req, res) => {
-    res.json({
-        success: true,
-        message: "Server is healthy",
-        timestamp: new Date().toISOString()
-    });
-});
-
-// Placement APIs
-app.use("/api/placements", placementRoutes);
-
-// MongoDB connection and server startup
 mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log("MongoDB connected successfully");
+  .then(() => {
+    console.log("MongoDB connected");
 
-        app.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
-        });
-    })
-    .catch((err) => {
-        console.error("MongoDB connection failed:", err.message);
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
     });
-
-module.exports = app;
+  })
+  .catch((error) => {
+    console.error("MongoDB connection failed:", error.message);
+    process.exit(1);
+  });
