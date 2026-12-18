@@ -5,7 +5,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { Briefcase, CheckCircle, Clock, XCircle } from "lucide-react";
 import "./App.css";
 
-const API = "http://localhost:5000/api/placements";
+const API = "https://smart-placement-tracker-vtui.onrender.com/api/placements";
 
 const statuses = [
   "Applied", "Shortlisted", "Assessment",
